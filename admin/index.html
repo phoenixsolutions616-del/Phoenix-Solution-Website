@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Phoenix Solutions · Admin</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/admin/admin.css?v=1">
+</head>
+<body>
+
+<!-- Sign in -->
+<section id="login" class="login" hidden>
+  <div class="login-card">
+    <img src="/images/logos/main-dark.png" alt="Phoenix Solutions" class="login-logo" width="180" height="97">
+    <h1>Admin sign in</h1>
+    <form id="login-email">
+      <label for="le">Email address</label>
+      <input id="le" type="email" autocomplete="email" required placeholder="you@phoenix-solutionsuk.com">
+      <button class="btn btn-primary" type="submit">Email me a code</button>
+    </form>
+    <form id="login-code" hidden>
+      <p class="muted">If that address is allowed, a 6-digit code is on its way. It expires in 10 minutes.</p>
+      <label for="lc">Code</label>
+      <input id="lc" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="123456">
+      <button class="btn btn-primary" type="submit">Sign in</button>
+      <button class="link" type="button" id="login-back">Use a different email</button>
+    </form>
+    <p class="err" id="login-err" hidden></p>
+  </div>
+</section>
+
+<!-- App -->
+<div id="app" class="app" hidden>
+  <aside class="side">
+    <a class="side-logo" href="#/"><img src="/images/logos/main-dark.png" alt="Phoenix Solutions" width="150" height="81"></a>
+    <nav>
+      <a href="#/" data-nav="overview">Overview</a>
+      <a href="#/enquiries" data-nav="enquiries">Enquiries <span class="badge" id="nav-new" hidden></span></a>
+      <a href="#/gallery" data-nav="gallery">Gallery</a>
+      <a href="#/analytics" data-nav="analytics">Analytics</a>
+    </nav>
+    <div class="side-foot">
+      <a href="https://phoenix-solutionsuk.com" target="_blank" rel="noopener">View website ↗</a>
+      <span id="who" class="muted"></span>
+      <button class="link" id="logout" type="button">Sign out</button>
+    </div>
+  </aside>
+  <main class="main" id="view" tabindex="-1"></main>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/admin/admin.js?v=1"></script>
+</body>
+</html>
