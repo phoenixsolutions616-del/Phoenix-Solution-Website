@@ -17,11 +17,15 @@ function withHeaders(res, headers) {
   return r;
 }
 
+// Repo files that sit next to the site but must never be served.
+const PRIVATE = /^\/(admin-db|backup-worker|scripts|bodies|node_modules)\/|^\/(README\.md|build\.py|package(-lock)?\.json|\.gitignore|\.dev\.vars)$/i;
+
 export async function onRequest(context) {
   const { request, env, next } = context;
   const url = new URL(request.url);
   const host = url.hostname.toLowerCase();
   const path = url.pathname;
+  if (PRIVATE.test(path)) return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
   const isAdminHost = host.startsWith(ADMIN_HOST_PREFIX);
 
   if (isAdminHost) {

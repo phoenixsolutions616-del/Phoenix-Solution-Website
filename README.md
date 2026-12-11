@@ -90,6 +90,22 @@ Notes:
 - Attachment limit: 6 files / 15 MB total per submission; anything above is skipped and
   noted in the email.
 
+## Google Drive backup + Analytics (admin dashboard)
+
+The dashboard's **Google Drive** page lets the owner connect the business Google account once.
+After that every enquiry gets its own Drive folder (form answers as a Google Doc + the customer's
+photos/documents), gallery photos are copied, and an "Enquiries list" Google Sheet is kept up to date.
+The same sign-in gives the Analytics page read-only access to GA4.
+
+- Code: `functions/_lib/google.js` (OAuth, token encryption, Drive client), `functions/_lib/backup.js` (the copy logic).
+- Runs after each new enquiry / upload / status change, plus every 30 minutes from the `phoenix-backup`
+  worker (`backup-worker/`, deploy with `npx wrangler deploy` in that folder).
+- Google Cloud project `phoenix-admin-12116873`: OAuth client (Web), redirect URI
+  `https://admin.phoenix-solutionsuk.com/api/admin/google/callback`; scopes `drive.file` + `analytics.readonly`.
+- Settings on **both** the Pages project and the worker: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (secret),
+  `DRIVE_KEY` (secret, encrypts the stored Google token). `scripts/set-google-secret.sh` stores the client secret from the clipboard.
+- Database: `admin-db/0003-drive.sql`.
+
 ## Image credits
 - `images/rewire-ceiling.jpg`: "Electrician at work" by Sid Mbog, CC BY-SA 4.0, via Wikimedia Commons (https://commons.wikimedia.org/w/index.php?curid=147740731). Resized.
 - `images/fuse-board.jpg`: "Fuse box after finishing" by Dmitry G, CC BY-SA 3.0, via Wikimedia Commons (https://commons.wikimedia.org/w/index.php?curid=11768173). Resized.

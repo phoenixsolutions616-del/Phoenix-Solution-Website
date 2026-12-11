@@ -1,6 +1,7 @@
 // Gallery: list everything (incl. hidden) and upload a new photo.
 // The dashboard resizes photos in the browser and sends two JPEGs: full + thumb.
 import { json, CATEGORIES, randomId } from "../../_lib/util.js";
+import { runBackup } from "../../_lib/backup.js";
 
 const MAX_BYTES = 8 * 1024 * 1024;
 
@@ -9,7 +10,7 @@ export async function onRequestGet({ env }) {
   return json(200, { ok: true, items: (rows.results || []).map(shape) });
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, waitUntil }) {
   let form;
   try { form = await request.formData(); } catch (e) { return json(400, { ok: false, error: "Could not read the upload." }); }
   const full = form.get("full");
@@ -42,6 +43,7 @@ export async function onRequestPost({ request, env }) {
     fullKey, thumbKey, width, height, minSort - 1
   ).run();
   const row = await env.DB.prepare("SELECT * FROM gallery WHERE id = ?").bind(res.meta.last_row_id).first();
+  waitUntil(runBackup(env, { budget: 30 }).catch((e) => console.log("Drive backup", e.message)));
   return json(200, { ok: true, item: shape(row) });
 }
 

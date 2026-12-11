@@ -1,34 +1,37 @@
-// Google Analytics (GA4) summary via the Analytics Data API, using a read-only
-// service account. Needs the secret GA_SA_KEY (the service account JSON key).
-// The property is found automatically from what the account can see, or set GA_PROPERTY_ID.
+// Google Analytics (GA4) summary via the Analytics Data API. Uses the Google account
+// connected on the Backups page (read-only Analytics access), or a service account
+// key in GA_SA_KEY if one is set. The property is the one whose web stream has the
+// site's measurement ID (or GA_PROPERTY_ID if set).
 import { json, b64url } from "../../_lib/util.js";
+import { googleConfigured, googleAccessToken, hasScope, getSetting, setSetting, SCOPE_ANALYTICS } from "../../_lib/google.js";
+
+const MEASUREMENT_ID = "G-F1EZWZX7YB";
 
 const CACHE_KEY = "cache/ga-summary";
 const CACHE_SECONDS = 3600;
 
 export async function onRequestGet({ env, request }) {
-  if (!env.GA_SA_KEY) return json(200, { ok: true, connected: false, reason: "not_configured" });
+  const viaGoogle = !env.GA_SA_KEY && googleConfigured(env) && (await hasScope(env, SCOPE_ANALYTICS));
+  if (!env.GA_SA_KEY && !viaGoogle) return json(200, { ok: true, connected: false, reason: "not_configured" });
   const fresh = new URL(request.url).searchParams.get("fresh") === "1";
   if (!fresh) {
     const cached = await env.MEDIA.get(CACHE_KEY, { type: "json" });
     if (cached) return json(200, cached);
   }
-  let key;
-  try { key = JSON.parse(env.GA_SA_KEY); } catch (e) { return json(200, { ok: true, connected: false, reason: "bad_key" }); }
-
   let token;
-  try { token = await accessToken(key); } catch (e) {
+  try {
+    if (viaGoogle) token = await googleAccessToken(env);
+    else token = await accessToken(JSON.parse(env.GA_SA_KEY));
+  } catch (e) {
     console.log("GA token error", e.message);
     return json(200, { ok: true, connected: false, reason: "auth_failed" });
   }
 
-  let property = env.GA_PROPERTY_ID;
+  let property = env.GA_PROPERTY_ID || (viaGoogle ? await getSetting(env, "ga_property") : null);
   if (!property) {
-    const r = await fetch("https://analyticsadmin.googleapis.com/v1beta/accountSummaries", { headers: { Authorization: `Bearer ${token}` } });
-    const d = await r.json();
-    const props = (d.accountSummaries || []).flatMap((a) => a.propertySummaries || []);
-    if (!props.length) return json(200, { ok: true, connected: false, reason: "no_access" });
-    property = props[0].property.replace("properties/", "");
+    property = await findProperty(token);
+    if (!property) return json(200, { ok: true, connected: false, reason: "no_access" });
+    if (viaGoogle) await setSetting(env, "ga_property", property);
   }
 
   const ranges = [{ startDate: "27daysAgo", endDate: "today", name: "current" }, { startDate: "55daysAgo", endDate: "28daysAgo", name: "previous" }];
@@ -73,6 +76,19 @@ export async function onRequestGet({ env, request }) {
   };
   await env.MEDIA.put(CACHE_KEY, JSON.stringify(out), { expirationTtl: CACHE_SECONDS });
   return json(200, out);
+}
+
+// The GA4 property whose web stream is this site's measurement ID (else the first one).
+async function findProperty(token) {
+  const h = { headers: { Authorization: `Bearer ${token}` } };
+  const r = await fetch("https://analyticsadmin.googleapis.com/v1beta/accountSummaries?pageSize=50", h);
+  const d = await r.json();
+  const props = (d.accountSummaries || []).flatMap((a) => a.propertySummaries || []).map((p) => p.property.replace("properties/", ""));
+  for (const id of props.slice(0, 10)) {
+    const s = await (await fetch(`https://analyticsadmin.googleapis.com/v1beta/properties/${id}/dataStreams`, h)).json();
+    if ((s.dataStreams || []).some((x) => x.webStreamData && x.webStreamData.measurementId === MEASUREMENT_ID)) return id;
+  }
+  return props[0] || null;
 }
 
 async function accessToken(key) {

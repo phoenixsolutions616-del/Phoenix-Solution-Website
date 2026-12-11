@@ -1,7 +1,7 @@
-// Every /api/admin/* call needs a valid session, except the two sign-in steps.
+// Every /api/admin/* call needs a valid session, except the sign-in steps and Google's return trip.
 import { json, readSession } from "../../_lib/util.js";
 
-const OPEN = ["/api/admin/login", "/api/admin/reset-code", "/api/admin/reset", "/api/admin/logout"];
+const OPEN = ["/api/admin/login", "/api/admin/reset-code", "/api/admin/reset", "/api/admin/logout", "/api/admin/google/callback"];
 
 export async function onRequest(context) {
   const { request, env, next, data } = context;

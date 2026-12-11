@@ -1,0 +1,20 @@
+# Scheduled Google Drive backup for the Phoenix Solutions dashboard.
+# Deploy: cd backup-worker && npx wrangler deploy
+# Secrets (same values as the Pages project): GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, DRIVE_KEY
+name = "phoenix-backup"
+main = "src/index.js"
+compatibility_date = "2026-08-18"
+workers_dev = false
+preview_urls = false
+
+[triggers]
+crons = ["*/30 * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "phoenix-admin"
+database_id = "c09f9a88-f68e-44d4-877b-aec9249ade09"
+
+[[kv_namespaces]]
+binding = "MEDIA"
+id = "a3b3a95bdb3d46a4951f2622b54e76d0"

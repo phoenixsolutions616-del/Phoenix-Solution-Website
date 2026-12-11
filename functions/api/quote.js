@@ -12,6 +12,8 @@
  *                     (the domain part must be verified in Resend)
  */
 
+import { runBackup } from "../_lib/backup.js";
+
 const DEFAULT_TO = "info@phoenix-solutionsuk.com";
 const DEFAULT_FROM = "Phoenix Solutions Website <quotes@phoenix-solutionsuk.com>";
 const MAX_FILES = 6;
@@ -97,6 +99,8 @@ export async function onRequestPost(context) {
         "INSERT INTO enquiries (name, email, phone, contact_pref, services, property_type, role, postcode, timing, details, files) VALUES (?,?,?,?,?,?,?,?,?,?,?)"
       ).bind(name, email, data.phone, data.contact_pref, data.services, data.property_type, data.role, data.postcode, data.timing, data.details, JSON.stringify(stored)).run();
       savedId = res.meta.last_row_id;
+      // Copy it to Google Drive in the background (if Drive is connected).
+      context.waitUntil(runBackup(env, { budget: 30 }).catch((e) => console.log("Drive backup", e.message)));
     } catch (e) {
       console.error("Could not save enquiry to the dashboard", e.message);
     }
