@@ -43,3 +43,16 @@ CREATE TABLE IF NOT EXISTS login_codes (
   attempts INTEGER NOT NULL DEFAULT 0,
   sent_at INTEGER NOT NULL
 );
+
+-- Dashboard users. Owners come from the ADMIN_EMAILS setting (Rabih) and can add/remove admins.
+CREATE TABLE IF NOT EXISTS admins (
+  email TEXT PRIMARY KEY,
+  name TEXT NOT NULL DEFAULT '',
+  pass_hash TEXT,                        -- PBKDF2-SHA256, null until they set a password
+  salt TEXT,
+  added_by TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  failed INTEGER NOT NULL DEFAULT 0,
+  locked_until INTEGER NOT NULL DEFAULT 0,
+  last_login TEXT
+);

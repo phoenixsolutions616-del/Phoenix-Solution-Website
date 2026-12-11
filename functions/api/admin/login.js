@@ -1,48 +1,31 @@
-// Step 1 of sign-in: email a 6-digit code to an allowed admin address.
-import { json, adminEmails, sha256Hex, esc } from "../../_lib/util.js";
+// Sign in with email + password. Five wrong tries locks the account for 15 minutes.
+import { json, adminInfo, hashPassword, safeEqual, makeSession, sessionCookie, SESSION_DAYS } from "../../_lib/util.js";
 
-const CODE_MINUTES = 10;
-const RESEND_COOLDOWN_MS = 45 * 1000;
+const MAX_FAILS = 5;
+const LOCK_MS = 15 * 60 * 1000;
 
 export async function onRequestPost({ request, env }) {
   let body = {};
   try { body = await request.json(); } catch (e) {}
   const email = String(body.email || "").trim().toLowerCase();
-  // Same answer whether or not the address is allowed, so the form reveals nothing.
-  const generic = json(200, { ok: true });
-  if (!email || !adminEmails(env).includes(email)) return generic;
-  if (!env.RESEND_API_KEY || !env.SESSION_SECRET) return json(503, { ok: false, error: "Sign-in is not configured." });
+  const password = String(body.password || "");
+  const fail = json(401, { ok: false, error: "Email or password is wrong." });
+  if (!email || !password || !env.SESSION_SECRET) return fail;
+  const who = await adminInfo(env, email);
+  if (!who) { await hashPassword(password); return fail; } // same timing either way
 
-  const now = Date.now();
-  const prev = await env.DB.prepare("SELECT sent_at FROM login_codes WHERE email = ?").bind(email).first();
-  if (prev && now - prev.sent_at < RESEND_COOLDOWN_MS) return generic;
+  const row = await env.DB.prepare("SELECT pass_hash, salt, failed, locked_until FROM admins WHERE email = ?").bind(email).first();
+  if (!row || !row.pass_hash) return json(401, { ok: false, error: "No password set yet. Use “Set or reset password” below.", needsReset: true });
+  if (row.locked_until > Date.now()) return json(429, { ok: false, error: "Too many wrong tries. Please wait 15 minutes or reset your password." });
 
-  const n = new Uint32Array(1);
-  crypto.getRandomValues(n);
-  const code = String(n[0] % 1000000).padStart(6, "0");
-  const hash = await sha256Hex(`${email}:${code}:${env.SESSION_SECRET}`);
-  await env.DB.prepare(
-    "INSERT INTO login_codes (email, code_hash, expires_at, attempts, sent_at) VALUES (?1, ?2, ?3, 0, ?4) " +
-      "ON CONFLICT(email) DO UPDATE SET code_hash = ?2, expires_at = ?3, attempts = 0, sent_at = ?4"
-  ).bind(email, hash, now + CODE_MINUTES * 60000, now).run();
-
-  const resp = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from: env.ADMIN_FROM_EMAIL || "Phoenix Solutions Admin <admin@phoenix-solutionsuk.com>",
-      to: [email],
-      subject: `Your Phoenix admin sign-in code: ${code}`,
-      text: `Your sign-in code is ${code}\n\nIt expires in ${CODE_MINUTES} minutes. If you didn't try to sign in, you can ignore this email.`,
-      html: `<div style="font-family:Arial,Helvetica,sans-serif;color:#1A1A1A">
-        <p>Your Phoenix Solutions admin sign-in code is:</p>
-        <p style="font-size:32px;font-weight:bold;letter-spacing:6px;color:#FF6A00;margin:10px 0">${esc(code)}</p>
-        <p style="color:#555">It expires in ${CODE_MINUTES} minutes. If you didn't try to sign in, you can ignore this email.</p></div>`,
-    }),
-  });
-  if (!resp.ok) {
-    console.log("Admin code email failed", resp.status, await resp.text());
-    return json(502, { ok: false, error: "Could not send the code email. Please try again." });
+  const { hash } = await hashPassword(password, row.salt);
+  if (!safeEqual(hash, row.pass_hash)) {
+    const failed = row.failed + 1;
+    await env.DB.prepare("UPDATE admins SET failed = ?, locked_until = ? WHERE email = ?")
+      .bind(failed >= MAX_FAILS ? 0 : failed, failed >= MAX_FAILS ? Date.now() + LOCK_MS : 0, email).run();
+    return fail;
   }
-  return generic;
+  await env.DB.prepare("UPDATE admins SET failed = 0, locked_until = 0, last_login = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE email = ?").bind(email).run();
+  const token = await makeSession(env, email);
+  return json(200, { ok: true, email }, { "Set-Cookie": sessionCookie(token, SESSION_DAYS * 86400) });
 }

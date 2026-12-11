@@ -172,3 +172,32 @@ textarea{min-height:110px;resize:vertical}
   .kv dt{margin-top:6px}
   .form-grid{grid-template-columns:1fr}
 }
+
+/* ---- Phoenix branding ------------------------------------------------- */
+.eyebrow{display:inline-flex;align-items:center;gap:10px;font-family:var(--head);font-weight:600;font-size:12px;
+  letter-spacing:.14em;text-transform:uppercase;color:var(--orange);margin-bottom:8px}
+.eyebrow::before{content:"";width:22px;height:12px;flex:0 0 22px;
+  background:linear-gradient(var(--orange),var(--orange)) 0 0/100% 2px no-repeat,
+             linear-gradient(var(--orange),var(--orange)) 0 5px/70% 2px no-repeat,
+             linear-gradient(var(--orange),var(--orange)) 0 10px/100% 2px no-repeat}
+.login{position:relative;overflow:hidden;background:var(--charcoal)}
+.login-bg{position:absolute;inset:0;background:url(/images/u/1613665813446-82a78c468a1d-1600.webp) center/cover}
+.login-bg::after{content:"";position:absolute;inset:0;
+  background:radial-gradient(700px 420px at 85% 0%,rgba(255,106,0,.30),transparent 70%),
+             linear-gradient(100deg,rgba(19,19,19,.97) 0%,rgba(19,19,19,.88) 55%,rgba(19,19,19,.6) 100%)}
+.login-card{position:relative;border-top:4px solid transparent;
+  background:linear-gradient(#fff,#fff) padding-box,linear-gradient(90deg,var(--orange),var(--red)) border-box}
+.login-logo{background:var(--charcoal);border-radius:10px;padding:8px 12px;height:60px}
+.login-card form h1{margin:2px 0 4px}
+.login-card form .muted{margin-bottom:4px}
+.brandbar{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--orange),var(--red));margin-bottom:26px;width:72px}
+.page-head h1{position:relative}
+.side{background:linear-gradient(180deg,#1d1d1d,#141414);border-right:1px solid #2a2a2a}
+.side::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,var(--orange),var(--red))}
+.side{position:sticky}
+.kpi{position:relative;overflow:hidden}
+.kpi::after{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(var(--orange),var(--red));opacity:0;transition:opacity .2s}
+.kpi:hover::after,.kpi.hot::after{opacity:1}
+.role{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:700;font-family:var(--head);letter-spacing:.04em;text-transform:uppercase}
+.role.owner{background:#fff1e6;color:#c24e00}.role.admin{background:#eee;color:#555}
+@media(max-width:760px){.side{position:relative}}

@@ -69,8 +69,9 @@ export async function readSession(request, env) {
   try {
     const p = JSON.parse(new TextDecoder().decode(b64urlDecode(body)));
     if (!p.exp || p.exp < Date.now()) return null;
-    if (!adminEmails(env).includes(String(p.e).toLowerCase())) return null;
-    return { email: p.e };
+    const who = await adminInfo(env, p.e);
+    if (!who) return null;
+    return who;
   } catch (e) {
     return null;
   }
@@ -98,4 +99,35 @@ export function randomId(len = 12) {
   const a = new Uint8Array(len);
   crypto.getRandomValues(a);
   return [...a].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// ---- admins + passwords -----------------------------------------------------
+
+// Owners (ADMIN_EMAILS, i.e. Rabih) can manage the team; admins are added by an owner.
+export async function adminInfo(env, email) {
+  email = String(email || "").trim().toLowerCase();
+  if (!email) return null;
+  const owner = adminEmails(env).includes(email);
+  const row = env.DB ? await env.DB.prepare("SELECT email, name, pass_hash FROM admins WHERE email = ?").bind(email).first() : null;
+  if (!owner && !row) return null;
+  return { email, name: (row && row.name) || "", role: owner ? "owner" : "admin", hasPassword: !!(row && row.pass_hash) };
+}
+
+const PBKDF2_ITER = 100000; // Workers' maximum
+
+export async function hashPassword(password, saltHex) {
+  const salt = saltHex ? hexToBytes(saltHex) : crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: PBKDF2_ITER }, key, 256);
+  return { hash: bytesToHex(new Uint8Array(bits)), salt: bytesToHex(salt) };
+}
+function bytesToHex(b) { return [...b].map((x) => x.toString(16).padStart(2, "0")).join(""); }
+function hexToBytes(h) { const a = new Uint8Array(h.length / 2); for (let i = 0; i < a.length; i++) a[i] = parseInt(h.substr(i * 2, 2), 16); return a; }
+
+export function passwordProblem(pw) {
+  pw = String(pw || "");
+  if (pw.length < 10) return "Use at least 10 characters.";
+  if (pw.length > 200) return "That password is too long.";
+  if (/^(.)\1+$/.test(pw) || /^(password|phoenix)/i.test(pw)) return "Please choose a less guessable password.";
+  return "";
 }

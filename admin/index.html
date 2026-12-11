@@ -9,27 +9,47 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/admin/admin.css?v=1">
+<link rel="stylesheet" href="/admin/admin.css?v=2">
 </head>
 <body>
 
 <!-- Sign in -->
 <section id="login" class="login" hidden>
+  <div class="login-bg" aria-hidden="true"></div>
   <div class="login-card">
     <img src="/images/logos/main-dark.png" alt="Phoenix Solutions" class="login-logo" width="180" height="97">
-    <h1>Admin sign in</h1>
-    <form id="login-email">
-      <label for="le">Email address</label>
-      <input id="le" type="email" autocomplete="email" required placeholder="you@phoenix-solutionsuk.com">
-      <button class="btn btn-primary" type="submit">Email me a code</button>
-    </form>
-    <form id="login-code" hidden>
-      <p class="muted">If that address is allowed, a 6-digit code is on its way. It expires in 10 minutes.</p>
-      <label for="lc">Code</label>
-      <input id="lc" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="123456">
+    <span class="eyebrow">Admin dashboard</span>
+
+    <form id="f-login">
+      <h1>Sign in</h1>
+      <label for="li-email">Email address</label>
+      <input id="li-email" type="email" autocomplete="username" required>
+      <label for="li-pass">Password</label>
+      <input id="li-pass" type="password" autocomplete="current-password" required>
       <button class="btn btn-primary" type="submit">Sign in</button>
-      <button class="link" type="button" id="login-back">Use a different email</button>
+      <button class="link" type="button" data-go="reset">Set or reset password</button>
     </form>
+
+    <form id="f-reset" hidden>
+      <h1>Set your password</h1>
+      <p class="muted">First time here, or forgotten it? We'll email you a 6-digit code.</p>
+      <label for="rs-email">Email address</label>
+      <input id="rs-email" type="email" autocomplete="username" required>
+      <button class="btn btn-primary" type="submit">Email me a code</button>
+      <button class="link" type="button" data-go="login">Back to sign in</button>
+    </form>
+
+    <form id="f-newpass" hidden>
+      <h1>Choose a password</h1>
+      <p class="muted">If that address has dashboard access, a code is on its way. It expires in 10 minutes.</p>
+      <label for="np-code">Code from the email</label>
+      <input id="np-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
+      <label for="np-pass">New password <span class="muted">(at least 10 characters)</span></label>
+      <input id="np-pass" type="password" autocomplete="new-password" minlength="10" required>
+      <button class="btn btn-primary" type="submit">Save password and sign in</button>
+      <button class="link" type="button" data-go="login">Back to sign in</button>
+    </form>
+
     <p class="err" id="login-err" hidden></p>
   </div>
 </section>
@@ -43,6 +63,7 @@
       <a href="#/enquiries" data-nav="enquiries">Enquiries <span class="badge" id="nav-new" hidden></span></a>
       <a href="#/gallery" data-nav="gallery">Gallery</a>
       <a href="#/analytics" data-nav="analytics">Analytics</a>
+      <a href="#/team" data-nav="team">Team</a>
     </nav>
     <div class="side-foot">
       <a href="https://phoenix-solutionsuk.com" target="_blank" rel="noopener">View website ↗</a>
@@ -50,10 +71,10 @@
       <button class="link" id="logout" type="button">Sign out</button>
     </div>
   </aside>
-  <main class="main" id="view" tabindex="-1"></main>
+  <main class="main"><div class="brandbar" aria-hidden="true"></div><div id="view" tabindex="-1"></div></main>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="/admin/admin.js?v=1"></script>
+<script src="/admin/admin.js?v=2"></script>
 </body>
 </html>

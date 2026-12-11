@@ -37,7 +37,7 @@
     return fetch('/api/admin/' + path, { method: opts.method || 'GET', headers: headers, body: body, credentials: 'same-origin' })
       .then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (d) {
-          if (r.status === 401 && path !== 'verify') { showLogin(); throw new Error('signed out'); }
+          if (r.status === 401 && ['login', 'reset', 'reset-code'].indexOf(path) === -1) { showLogin(); throw new Error('signed out'); }
           if (!r.ok || d.ok === false) throw new Error(d.error || ('Request failed (' + r.status + ')'));
           return d;
         });
@@ -45,38 +45,53 @@
   }
 
   // ---------------------------------------------------------------- sign in
-  var loginEmail = '';
+  var resetEmail = '';
+  var me = null;
+  function showForm(id) {
+    ['f-login', 'f-reset', 'f-newpass'].forEach(function (f) { $('#' + f).hidden = f !== id; });
+    loginError('');
+    var first = $('#' + id + ' input'); if (first) setTimeout(function () { first.focus(); }, 30);
+  }
   function showLogin() {
     $('#app').hidden = true; $('#login').hidden = false;
-    $('#login-email').hidden = false; $('#login-code').hidden = true; $('#login-err').hidden = true;
-    setTimeout(function () { $('#le').focus(); }, 30);
+    showForm('f-login');
   }
-  function loginError(msg) { var e = $('#login-err'); e.textContent = msg; e.hidden = !msg; }
+  function loginError(msg) { var e = $('#login-err'); e.textContent = msg || ''; e.hidden = !msg; }
+  $$('[data-go]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var go = b.getAttribute('data-go');
+      if (go === 'reset') { $('#rs-email').value = $('#li-email').value; showForm('f-reset'); } else showForm('f-login');
+    });
+  });
+  function busy(form, on) { var b = $('button[type=submit]', form); if (b) b.disabled = on; }
 
-  $('#login-email').addEventListener('submit', function (e) {
-    e.preventDefault();
-    loginEmail = $('#le').value.trim();
-    var b = $('#login-email button'); b.disabled = true;
-    api('login', { method: 'POST', body: { email: loginEmail } }).then(function () {
-      $('#login-email').hidden = true; $('#login-code').hidden = false; loginError('');
-      $('#lc').value = ''; $('#lc').focus();
-    }).catch(function (err) { loginError(err.message); }).then(function () { b.disabled = false; });
+  $('#f-login').addEventListener('submit', function (e) {
+    e.preventDefault(); var f = e.target; busy(f, true);
+    api('login', { method: 'POST', body: { email: $('#li-email').value.trim(), password: $('#li-pass').value } })
+      .then(function () { $('#li-pass').value = ''; start(); })
+      .catch(function (err) { loginError(err.message); }).then(function () { busy(f, false); });
   });
-  $('#login-code').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var b = $('#login-code button[type=submit]'); b.disabled = true;
-    api('verify', { method: 'POST', body: { email: loginEmail, code: $('#lc').value } }).then(function () {
-      start();
-    }).catch(function (err) { loginError(err.message); }).then(function () { b.disabled = false; });
+  $('#f-reset').addEventListener('submit', function (e) {
+    e.preventDefault(); var f = e.target; busy(f, true);
+    resetEmail = $('#rs-email').value.trim();
+    api('reset-code', { method: 'POST', body: { email: resetEmail } })
+      .then(function () { $('#np-code').value = ''; $('#np-pass').value = ''; showForm('f-newpass'); })
+      .catch(function (err) { loginError(err.message); }).then(function () { busy(f, false); });
   });
-  $('#login-back').addEventListener('click', showLogin);
+  $('#f-newpass').addEventListener('submit', function (e) {
+    e.preventDefault(); var f = e.target; busy(f, true);
+    api('reset', { method: 'POST', body: { email: resetEmail, code: $('#np-code').value, password: $('#np-pass').value } })
+      .then(function () { $('#np-pass').value = ''; toast('Password saved'); start(); })
+      .catch(function (err) { loginError(err.message); }).then(function () { busy(f, false); });
+  });
   $('#logout').addEventListener('click', function () {
     api('logout', { method: 'POST' }).catch(function () {}).then(showLogin);
   });
 
   function start() {
     api('me').then(function (d) {
-      $('#who').textContent = d.email;
+      me = d;
+      $('#who').textContent = (d.name || d.email) + (d.role === 'owner' ? ' · owner' : '');
       $('#login').hidden = true; $('#app').hidden = false;
       route();
     }).catch(function () {});
@@ -95,6 +110,7 @@
     if (page === 'enquiries') return enquiries();
     if (page === 'gallery') return gallery();
     if (page === 'analytics') return analytics();
+    if (page === 'team') return team();
     return overview();
   }
   window.addEventListener('hashchange', route);
@@ -111,7 +127,7 @@
     api('overview').then(function (d) {
       var e = d.enquiries;
       view.innerHTML =
-        '<div class="page-head"><div><h1>Overview</h1><p>Website enquiries, gallery and visitors at a glance.</p></div></div>' +
+        '<div class="page-head"><div><span class="eyebrow">Dashboard</span><h1>Overview</h1><p>Website enquiries, gallery and visitors at a glance.</p></div></div>' +
         '<div class="kpis">' +
           '<a class="kpi hot" href="#/enquiries"><span>New enquiries</span><strong>' + num(e.new) + '</strong><small>waiting for a reply</small></a>' +
           '<a class="kpi" href="#/enquiries"><span>Last 7 days</span><strong>' + num(e.week) + '</strong><small>enquiries received</small></a>' +
@@ -150,7 +166,7 @@
       var c = d.counts || {};
       var all = (c.new || 0) + (c.replied || 0) + (c.closed || 0);
       view.innerHTML =
-        '<div class="page-head"><div><h1>Enquiries</h1><p>Every quote form sent from the website. Each one is also emailed to you.</p></div>' +
+        '<div class="page-head"><div><span class="eyebrow">Quote form</span><h1>Enquiries</h1><p>Every quote form sent from the website. Each one is also emailed to you.</p></div>' +
           '<a class="btn btn-ghost" href="/api/admin/enquiries/export" download>Download spreadsheet (CSV)</a></div>' +
         '<div class="toolbar">' +
           '<div class="tabs">' +
@@ -257,7 +273,7 @@
   function gallery() {
     api('gallery').then(function (d) {
       view.innerHTML =
-        '<div class="page-head"><div><h1>Gallery</h1><p>Photos here appear on the <a class="link" href="https://phoenix-solutionsuk.com/projects" target="_blank" rel="noopener">Projects page</a>, newest first.</p></div></div>' +
+        '<div class="page-head"><div><span class="eyebrow">Projects page</span><h1>Gallery</h1><p>Photos here appear on the <a class="link" href="https://phoenix-solutionsuk.com/projects" target="_blank" rel="noopener">Projects page</a>, newest first.</p></div></div>' +
         '<div class="card"><h2>Add a photo</h2><form id="up" class="upload">' +
           '<label class="drop" id="drop" for="file"><span id="drop-text">Tap to choose a photo<br><small>or drag one here</small></span></label>' +
           '<input type="file" id="file" accept="image/*" hidden>' +
@@ -383,13 +399,13 @@
   function analytics() {
     api('analytics').then(function (g) {
       if (!g.connected) {
-        view.innerHTML = '<div class="page-head"><div><h1>Analytics</h1><p>Google Analytics summary for phoenix-solutionsuk.com.</p></div></div>' + gaNotice(g.reason);
+        view.innerHTML = '<div class="page-head"><div><span class="eyebrow">Google Analytics</span><h1>Analytics</h1><p>Google Analytics summary for phoenix-solutionsuk.com.</p></div></div>' + gaNotice(g.reason);
         return;
       }
       var s = g.summary;
       var totalDev = g.devices.reduce(function (a, b) { return a + b.value; }, 0) || 1;
       view.innerHTML =
-        '<div class="page-head"><div><h1>Analytics</h1><p>Last 28 days, compared with the 28 days before. Updated ' + esc(when(g.updated)) + '.</p></div>' +
+        '<div class="page-head"><div><span class="eyebrow">Google Analytics</span><h1>Analytics</h1><p>Last 28 days, compared with the 28 days before. Updated ' + esc(when(g.updated)) + '.</p></div>' +
           '<a class="btn btn-ghost" href="https://analytics.google.com/analytics/web/#/p' + esc(g.property) + '/reports/intelligenthome" target="_blank" rel="noopener">Open Google Analytics ↗</a></div>' +
         '<div class="kpis">' + kpi('Visitors', s.users) + kpi('Visits', s.sessions) + kpi('Page views', s.views) + kpi('Enquiries sent', s.keyEvents) + '</div>' +
         '<div class="card"><h2>Visitors per day</h2>' + bars(g.daily) + '</div>' +
@@ -428,6 +444,45 @@
       return '<div class="hl"><span>' + esc(labelFn ? labelFn(r.label) : r.label) + '</span><b>' + num(r.value) + (r.pct != null ? ' (' + r.pct + '%)' : '') + '</b>' +
         '<div class="track"><i style="width:' + (r.value / max * 100) + '%"></i></div></div>';
     }).join('') + '</div>';
+  }
+
+  // ---------------------------------------------------------------- team
+  function team() {
+    api('team').then(function (d) {
+      var owner = me && me.role === 'owner';
+      view.innerHTML =
+        '<div class="page-head"><div><span class="eyebrow">Access</span><h1>Team</h1><p>Everyone who can sign in to this dashboard.' +
+          (owner ? ' New admins get an email-code link to set their own password.' : '') + '</p></div></div>' +
+        (owner ? '<div class="card"><h2>Add an admin</h2><form id="add-admin" class="form-grid">' +
+          '<div><label for="t-name">Name</label><input id="t-name" maxlength="80" placeholder="e.g. Sam (office)"></div>' +
+          '<div><label for="t-email">Email address</label><input id="t-email" type="email" required placeholder="name@example.com"></div>' +
+          '<div class="full actions"><button class="btn btn-primary" type="submit">Add admin</button></div></form></div>' : '') +
+        '<div class="card"><h2>People with access</h2><div class="list">' +
+          '<div class="row head" style="grid-template-columns:1.6fr .7fr 1fr 110px"><div>Person</div><div>Role</div><div class="c-hide">Last signed in</div><div></div></div>' +
+          d.items.map(function (p) {
+            return '<div class="row" style="grid-template-columns:1.6fr .7fr 1fr 110px"><div><div class="name">' + esc(p.name || p.email) + '</div>' +
+              '<div class="sub">' + esc(p.email) + (p.active ? '' : ' · has not set a password yet') + '</div></div>' +
+              '<div><span class="role ' + p.role + '">' + p.role + '</span></div>' +
+              '<div class="c-hide sub">' + (p.last_login ? esc(when(p.last_login)) : 'never') + '</div>' +
+              '<div>' + (owner && p.role === 'admin' ? '<button class="btn btn-danger btn-sm" data-remove="' + esc(p.email) + '">Remove</button>' : '') + '</div></div>';
+          }).join('') + '</div>' +
+          '<p class="muted" style="margin-top:12px">To change your own password, sign out and use “Set or reset password”.</p></div>';
+      var f = $('#add-admin');
+      if (f) f.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var email = $('#t-email').value.trim();
+        api('team', { method: 'POST', body: { email: email, name: $('#t-name').value } })
+          .then(function () { toast('Added. Ask them to open this dashboard and click “Set or reset password”.'); team(); })
+          .catch(function (er) { toast(er.message); });
+      });
+      $$('[data-remove]', view).forEach(function (b) {
+        b.addEventListener('click', function () {
+          var em = b.getAttribute('data-remove');
+          if (!confirm('Remove ' + em + '? They will be signed out straight away.')) return;
+          api('team/' + encodeURIComponent(em), { method: 'DELETE' }).then(function () { toast('Removed'); team(); }).catch(function (er) { toast(er.message); });
+        });
+      });
+    }).catch(failed);
   }
 
   start();
