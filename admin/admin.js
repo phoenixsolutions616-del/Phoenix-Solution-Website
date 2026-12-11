@@ -420,7 +420,7 @@
     }).catch(failed);
   }
   function gaNotice(reason) {
-    var msg = reason === 'not_configured' ? 'Google Analytics is not connected yet. The owner can connect it on the Google Drive page (one Google sign-in covers both).'
+    var msg = reason === 'not_configured' ? 'Google Analytics is not connected yet. The owner can connect it on the Enquiries data page (one Google sign-in covers both).'
       : reason === 'no_access' ? 'The connected Google account cannot see the website\'s Google Analytics. Connect the account that owns Analytics, or give it Viewer access there.'
       : 'Google Analytics could not be reached just now. Please try again later.';
     return '<div class="notice">' + esc(msg) + ' Enquiries and the gallery work normally.</div>';
@@ -449,7 +449,7 @@
   }
 
 
-  // ---------------------------------------------------------------- google drive backups
+  // ---------------------------------------------------------------- enquiries data (copy in Google Drive)
   var BACKUP_MSG = {
     connected: 'Google is connected. Copying everything to Drive now.',
     cancelled: 'Google sign-in was cancelled. Nothing was changed.',
@@ -463,8 +463,8 @@
     api('backup').then(function (d) {
       var owner = me && me.role === 'owner';
       var p = d.pending, waiting = p.enquiries + p.gallery;
-      var head = '<div class="page-head"><div><span class="eyebrow">Backups</span><h1>Google Drive</h1>' +
-        '<p>Every enquiry gets its own folder in Google Drive, with the form answers and the customer\'s photos and documents. Gallery photos and a spreadsheet of all enquiries are copied too.</p></div>' +
+      var head = '<div class="page-head"><div><span class="eyebrow">Copied to Google Drive</span><h1>Enquiries data</h1>' +
+        '<p>A copy of everything is added to Google Drive automatically: every enquiry gets its own folder with the form answers and the customer\'s photos and documents, plus gallery photos and a spreadsheet of all enquiries.</p></div>' +
         (d.folder ? '<a class="btn btn-ghost" href="' + esc(d.folder) + '" target="_blank" rel="noopener">Open in Drive ↗</a>' : '') + '</div>';
       var note = msg && BACKUP_MSG[msg] ? '<div class="notice' + (msg === 'connected' ? ' ok' : '') + '">' + esc(BACKUP_MSG[msg]) + '</div>' : '';
       if (!d.configured) {
@@ -495,7 +495,7 @@
             '<li>Status and note changes update the enquiry\'s document in Drive.</li>' +
             '<li>Everything is checked again every 30 minutes, so nothing is missed.</li>' +
             '<li>Deleting something here does not delete the Drive copy.</li></ul>' +
-            '<div class="actions"><button class="btn btn-primary" id="g-run">Back up now</button></div></div>' +
+            '<div class="actions"><button class="btn btn-primary" id="g-run">Copy now</button></div></div>' +
         '</div>';
       $('#g-run').addEventListener('click', function () {
         var b = this; b.disabled = true; b.textContent = 'Copying…';
@@ -505,7 +505,7 @@
             var moved = r.run && r.run.done ? r.run.done.enquiries + r.run.done.gallery + (r.run.done.sheet ? 1 : 0) : 0;
             if (r.run && r.run.ok === false) { toast('Backup problem: ' + r.run.error); return backups(); }
             if (left && n < 40 && (moved || (r.run && r.run.reason === 'busy'))) { b.textContent = 'Copying… ' + left + ' to go'; return setTimeout(function () { step(n + 1); }, r.run.reason === 'busy' ? 4000 : 300); }
-            toast(left ? 'Some items are still copying; they\'ll finish in the background.' : 'Everything is backed up');
+            toast(left ? 'Some items are still copying; they\'ll finish in the background.' : 'Everything is copied to Drive');
             backups();
           }).catch(function (e) { toast(e.message); backups(); });
         })(0);
