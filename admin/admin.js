@@ -231,9 +231,7 @@
               return '<dt>' + r[0] + '</dt><dd>' + (r[2] ? r[1] : esc(r[1])) + '</dd>';
             }).join('') + '</dl>' +
             '<h2 style="margin-top:22px">Job details</h2><div class="message">' + esc(it.details || '(none given)') + '</div>' +
-            (it.files.length ? '<h2 style="margin-top:22px">Attachments</h2><div class="files">' + it.files.map(function (f) {
-              return '<a href="/api/admin/files/' + f.key.split('/').map(encodeURIComponent).join('/') + '">📎 ' + esc(f.name) + '</a>';
-            }).join('') + '</div>' : '') +
+            (it.files.length ? '<h2 style="margin-top:22px">Photos &amp; documents</h2>' + fileTiles(it.files) : '') +
             (it.drive_folder ? '<p class="drive-link"><a href="' + esc(it.drive_folder) + '" target="_blank" rel="noopener">Saved in Google Drive ↗</a></p>' : '') +
             '<div class="actions">' +
               '<a class="btn btn-primary" href="mailto:' + esc(it.email) + '?subject=' + encodeURIComponent('Your quote request - Phoenix Solutions') + '">Reply by email</a>' +
@@ -449,6 +447,86 @@
   }
 
 
+
+  // ---------------------------------------------------------------- customer files
+  function fileUrl(f, viewIt) { return '/api/admin/files/' + f.key.split('/').map(encodeURIComponent).join('/') + (viewIt ? '?view=1' : ''); }
+  function isImg(f) { return /^image\/(jpeg|png|webp|gif)$/i.test(f.type || ''); }
+  function isPdf(f) { return /^application\/pdf$/i.test(f.type || ''); }
+  function fsize(n) { n = Number(n) || 0; return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+  function fileTiles(files) {
+    return '<div class="ftiles">' + files.map(function (f) {
+      if (isImg(f)) {
+        return '<a class="ftile" href="' + esc(fileUrl(f, 1)) + '" data-lightbox data-name="' + esc(f.name) + '" data-dl="' + esc(fileUrl(f)) + '">' +
+          '<img src="' + esc(fileUrl(f, 1)) + '" alt="' + esc(f.name) + '" loading="lazy"><span>' + esc(f.name) + '</span></a>';
+      }
+      var ext = isPdf(f) ? 'PDF' : ((f.name || '').split('.').pop() || 'FILE').slice(0, 4).toUpperCase();
+      return '<a class="ftile doc" href="' + esc(isPdf(f) ? fileUrl(f, 1) : fileUrl(f)) + '"' + (isPdf(f) ? ' target="_blank" rel="noopener"' : '') + '>' +
+        '<b>' + esc(ext) + '</b><span>' + esc(f.name) + '</span><small>' + fsize(f.size) + (isPdf(f) ? ' · opens in new tab' : ' · download') + '</small></a>';
+    }).join('') + '</div>';
+  }
+  function loadLibrary() {
+    var el = $('#lib'); if (!el) return;
+    api('library').then(function (d) {
+      if (!document.body.contains(el)) return;
+      if (!d.items.length) {
+        el.innerHTML = '<div class="card"><h2>Customer files</h2><p class="muted">No photos or documents yet. Anything customers attach to the quote form will appear here.</p></div>';
+        return;
+      }
+      el.innerHTML = '<div class="card"><div class="lib-head"><div><h2>Customer files</h2><span class="muted">' + num(d.count) + ' file' + (d.count === 1 ? '' : 's') + ' from ' + num(d.items.length) + ' enquir' + (d.items.length === 1 ? 'y' : 'ies') + ' · ' + fsize(d.bytes) + '</span></div>' +
+        '<input type="search" id="lib-q" placeholder="Search name or postcode" aria-label="Search files by customer name or postcode"></div>' +
+        d.items.map(function (it) {
+          return '<div class="lib-group" data-q="' + esc((it.name + ' ' + (it.postcode || '') + ' ' + (it.services || '')).toLowerCase()) + '">' +
+            '<div class="lib-meta"><a href="#/enquiries/' + it.id + '"><b>' + esc(it.name) + '</b></a>' +
+            '<span class="muted">' + esc([it.postcode, it.services, when(it.created_at)].filter(Boolean).join(' · ')) + '</span>' +
+            (it.drive_folder ? '<a class="lib-drive" href="' + esc(it.drive_folder) + '" target="_blank" rel="noopener">Drive folder ↗</a>' : '') + '</div>' +
+            fileTiles(it.files) + '</div>';
+        }).join('') + '<p class="muted" id="lib-none" hidden>No files match that search.</p></div>';
+      $('#lib-q').addEventListener('input', function () {
+        var q = this.value.trim().toLowerCase(), shown = 0;
+        $$('.lib-group', el).forEach(function (g) { g.hidden = !!q && g.getAttribute('data-q').indexOf(q) === -1; if (!g.hidden) shown++; });
+        $('#lib-none').hidden = shown > 0;
+      });
+    }).catch(function (e) { el.innerHTML = '<div class="notice">Could not load the files: ' + esc(e.message) + '</div>'; });
+  }
+
+  // Full-screen photo viewer (click a photo tile; arrows / Esc on the keyboard)
+  var lb = document.createElement('div');
+  lb.className = 'lb'; lb.hidden = true; lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-modal', 'true'); lb.setAttribute('aria-label', 'Photo viewer');
+  lb.innerHTML = '<button class="lb-x" type="button" aria-label="Close">×</button><button class="lb-nav lb-prev" type="button" aria-label="Previous photo">‹</button>' +
+    '<img alt=""><button class="lb-nav lb-next" type="button" aria-label="Next photo">›</button>' +
+    '<div class="lb-bar"><span class="lb-name"></span><span class="lb-count"></span><a class="btn btn-ghost btn-sm lb-dl">Download</a><a class="btn btn-ghost btn-sm lb-open" target="_blank" rel="noopener">Open full size ↗</a></div>';
+  document.body.appendChild(lb);
+  var lbItems = [], lbAt = 0;
+  function lbShow(i) {
+    lbAt = (i + lbItems.length) % lbItems.length;
+    var a = lbItems[lbAt];
+    $('img', lb).src = a.getAttribute('href'); $('img', lb).alt = a.getAttribute('data-name');
+    $('.lb-name', lb).textContent = a.getAttribute('data-name');
+    $('.lb-count', lb).textContent = lbItems.length > 1 ? (lbAt + 1) + ' of ' + lbItems.length : '';
+    $('.lb-dl', lb).href = a.getAttribute('data-dl'); $('.lb-open', lb).href = a.getAttribute('href');
+    $$('.lb-nav', lb).forEach(function (b) { b.hidden = lbItems.length < 2; });
+  }
+  function lbClose() { lb.hidden = true; $('img', lb).src = ''; document.body.style.overflow = ''; }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('[data-lightbox]');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    lbItems = $$('[data-lightbox]', a.closest('.ftiles') || document);
+    lb.hidden = false; document.body.style.overflow = 'hidden';
+    lbShow(lbItems.indexOf(a)); $('.lb-x', lb).focus();
+  });
+  $('.lb-x', lb).addEventListener('click', lbClose);
+  $('.lb-prev', lb).addEventListener('click', function () { lbShow(lbAt - 1); });
+  $('.lb-next', lb).addEventListener('click', function () { lbShow(lbAt + 1); });
+  lb.addEventListener('click', function (e) { if (e.target === lb) lbClose(); });
+  document.addEventListener('keydown', function (e) {
+    if (lb.hidden) return;
+    if (e.key === 'Escape') lbClose();
+    else if (e.key === 'ArrowLeft' && lbItems.length > 1) lbShow(lbAt - 1);
+    else if (e.key === 'ArrowRight' && lbItems.length > 1) lbShow(lbAt + 1);
+  });
+  window.addEventListener('hashchange', function () { if (!lb.hidden) lbClose(); });
+
   // ---------------------------------------------------------------- enquiries data (copy in Google Drive)
   var BACKUP_MSG = {
     connected: 'Google is connected. Copying everything to Drive now.',
@@ -464,21 +542,22 @@
       var owner = me && me.role === 'owner';
       var p = d.pending, waiting = p.enquiries + p.gallery;
       var head = '<div class="page-head"><div><span class="eyebrow">Copied to Google Drive</span><h1>Enquiries data</h1>' +
-        '<p>A copy of everything is added to Google Drive automatically: every enquiry gets its own folder with the form answers and the customer\'s photos and documents, plus gallery photos and a spreadsheet of all enquiries.</p></div>' +
+        '<p>Every photo and document customers have sent, by enquiry. A copy of everything is also added to Google Drive automatically: each enquiry gets its own folder, plus gallery photos and a spreadsheet of all enquiries.</p></div>' +
         (d.folder ? '<a class="btn btn-ghost" href="' + esc(d.folder) + '" target="_blank" rel="noopener">Open in Drive ↗</a>' : '') + '</div>';
+      setTimeout(loadLibrary, 0);
       var note = msg && BACKUP_MSG[msg] ? '<div class="notice' + (msg === 'connected' ? ' ok' : '') + '">' + esc(BACKUP_MSG[msg]) + '</div>' : '';
       if (!d.configured) {
-        view.innerHTML = head + note + '<div class="notice">Google sign-in is not set up on the website yet. Everything is still saved safely in the dashboard.</div>';
+        view.innerHTML = head + note + '<div id="lib"><p class="muted">Loading files…</p></div>' + '<div class="notice">Google sign-in is not set up on the website yet. Everything is still saved safely in the dashboard.</div>';
         return;
       }
       if (!d.connected) {
-        view.innerHTML = head + note + (d.error ? '<div class="notice">' + esc(d.error) + '</div>' : '') +
+        view.innerHTML = head + note + '<div id="lib"><p class="muted">Loading files…</p></div>' + (d.error ? '<div class="notice">' + esc(d.error) + '</div>' : '') +
           '<div class="card"><h2>Connect Google</h2><p class="muted">Sign in once with the business Google account. The dashboard can only see the folders it creates in Drive, never the rest of your files. It can also read (not change) Google Analytics for the visitor summary.</p>' +
           (owner ? '<div class="actions"><a class="btn btn-primary" href="/api/admin/google/connect">Connect Google</a></div>'
                  : '<p class="muted">Ask the account owner to connect Google.</p>') + '</div>';
         return;
       }
-      view.innerHTML = head + note + (d.error ? '<div class="notice">' + esc(d.error) + '</div>' : '') +
+      view.innerHTML = head + note + '<div id="lib"><p class="muted">Loading files…</p></div>' + (d.error ? '<div class="notice">' + esc(d.error) + '</div>' : '') +
         '<div class="kpis">' +
           '<div class="kpi"><span>Status</span><strong class="kpi-word">' + (waiting || p.sheet ? 'Copying' : 'Up to date') + '</strong><small>' + (d.last_ok ? 'checked ' + esc(when(d.last_ok)) : 'not run yet') + '</small></div>' +
           '<div class="kpi"><span>Enquiries</span><strong>' + num(d.totals.enquiries - p.enquiries) + '</strong><small>of ' + num(d.totals.enquiries) + ' in Drive</small></div>' +
