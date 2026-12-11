@@ -20,7 +20,7 @@ const MAX_TOTAL_BYTES = 15 * 1024 * 1024; // 15 MB across all attachments
 export async function onRequestPost(context) {
   const { request, env } = context;
 
-  if (!env.RESEND_API_KEY) {
+  if (!env.RESEND_API_KEY && !env.DB) {
     return json(503, {
       ok: false,
       error: "Email sending is not configured yet (missing RESEND_API_KEY).",
@@ -75,9 +75,33 @@ export async function onRequestPost(context) {
     totalBytes += file.size;
     if (totalBytes > MAX_TOTAL_BYTES) break; // silently skip the rest, note added below
     const buf = await file.arrayBuffer();
-    attachments.push({ filename: sanitiseFilename(file.name), content: toBase64(buf) });
+    attachments.push({ filename: sanitiseFilename(file.name), content: toBase64(buf), buf, type: file.type || "application/octet-stream", size: file.size });
   }
   const skipped = files.length - attachments.length;
+
+  // ---- save to the admin dashboard (D1 + attachments in KV) ---------------
+  let savedId = null;
+  if (env.DB) {
+    try {
+      const stamp = Date.now().toString(36);
+      const stored = [];
+      if (env.MEDIA) {
+        for (let i = 0; i < attachments.length; i++) {
+          const a = attachments[i];
+          const key = `enq/${stamp}-${crypto.randomUUID().slice(0, 8)}/${i}-${a.filename}`;
+          await env.MEDIA.put(key, a.buf, { metadata: { name: a.filename, type: a.type } });
+          stored.push({ key, name: a.filename, type: a.type, size: a.size });
+        }
+      }
+      const res = await env.DB.prepare(
+        "INSERT INTO enquiries (name, email, phone, contact_pref, services, property_type, role, postcode, timing, details, files) VALUES (?,?,?,?,?,?,?,?,?,?,?)"
+      ).bind(name, email, data.phone, data.contact_pref, data.services, data.property_type, data.role, data.postcode, data.timing, data.details, JSON.stringify(stored)).run();
+      savedId = res.meta.last_row_id;
+    } catch (e) {
+      console.error("Could not save enquiry to the dashboard", e.message);
+    }
+  }
+  if (!env.RESEND_API_KEY) return savedId ? json(200, { ok: true }) : json(503, { ok: false, error: "Email sending is not configured yet." });
 
   // ---- email body --------------------------------------------------------
   const subject = `Quote request - ${data.services} - ${name}${data.postcode ? " (" + data.postcode + ")" : ""}`;
@@ -103,7 +127,7 @@ export async function onRequestPost(context) {
   const html = `
   <div style="font-family:Arial,Helvetica,sans-serif;color:#1A1A1A;max-width:640px">
     <h2 style="color:#FF6A00;margin:0 0 4px">New quote request</h2>
-    <p style="margin:0 0 18px;color:#555">Submitted via phoenix-solutionsuk.com</p>
+    <p style="margin:0 0 18px;color:#555">Submitted via phoenix-solutionsuk.com${savedId ? ` · <a href="https://admin.phoenix-solutionsuk.com/#/enquiries/${savedId}" style="color:#FF6A00">Open in dashboard</a>` : ""}</p>
     <table cellpadding="7" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:14px">
       ${rows
         .map(
@@ -129,7 +153,7 @@ export async function onRequestPost(context) {
     html,
     text,
   };
-  if (attachments.length) payload.attachments = attachments;
+  if (attachments.length) payload.attachments = attachments.map(({ filename, content }) => ({ filename, content }));
 
   const resp = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -143,11 +167,16 @@ export async function onRequestPost(context) {
   if (!resp.ok) {
     const detail = await resp.text().catch(() => "");
     console.error("Resend error", resp.status, detail);
+    // The enquiry is safe in the dashboard even if the email failed.
+    if (savedId) return json(200, { ok: true });
     return json(502, { ok: false, error: "The email service rejected the message. Please try again or call us." });
   }
 
   const sent = await resp.json().catch(() => ({}));
   console.log("Resend accepted email", { id: sent.id, to: payload.to, subject });
+  if (savedId) {
+    try { await env.DB.prepare("UPDATE enquiries SET email_sent = 1 WHERE id = ?").bind(savedId).run(); } catch (e) {}
+  }
   return json(200, { ok: true });
 }
 
