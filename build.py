@@ -135,7 +135,7 @@ FOOTER = """</main>
     <div class="footer-areas"><strong>Areas we cover:</strong> <a href="electrician-north-london.html">North London (N)</a> · <a href="electrician-north-west-london.html">North West London (NW)</a> · <a href="electrician-enfield-barnet.html">Enfield, Barnet &amp; Broxbourne (EN)</a> · <a href="electrician-harrow-wembley.html">Harrow, Wembley &amp; Ruislip (HA)</a> · <a href="electrician-watford.html">Watford, Bushey &amp; South West Hertfordshire (WD)</a> · <a href="electrician-st-albans.html">St Albans, Harpenden &amp; Welwyn Hatfield (AL)</a></div>
     <div class="footer-bottom">
       <div>© <span id="year"></span> Phoenix Solutions Ltd. All rights reserved.</div>
-      <div>Registered in England &amp; Wales · phoenix-solutionsuk.com · <button type="button" class="link" data-cookie-settings>Cookie settings</button></div>
+      <div>Registered in England &amp; Wales · phoenix-solutionsuk.com · <a href="privacy.html">Privacy policy</a> · <button type="button" class="link" data-cookie-settings>Cookie settings</button></div>
     </div>
   </div>
 </footer>
@@ -144,7 +144,7 @@ FOOTER = """</main>
 </a>
 <div class="mobile-cta"><a class="btn btn-primary" href="quote.html">Request a Free Quote</a></div>
 <div class="cookie-bar" id="cookie-bar" role="dialog" aria-live="polite" aria-label="Cookie choice">
-  <p>We'd like to use Google Analytics cookies to understand how visitors use this site. They're only set if you agree.</p>
+  <p>We'd like to use Google Analytics cookies to understand how visitors use this site. They're only set if you agree. <a href="privacy.html">Privacy policy</a></p>
   <div class="btns">
     <button type="button" class="btn btn-primary" data-consent="accept">Accept</button>
     <button type="button" class="btn btn-ghost" data-consent="reject">Reject</button>
@@ -251,6 +251,11 @@ PAGES = {
       theme="", active="areas",
       cta_h="Need an electrician in St Albans, Harpenden &amp; Welwyn Hatfield?",
       cta_p="Send us your postcode and a few photos and we'll come back with a fixed, written price within one working day."),
+  "privacy.html": dict(title="Privacy Policy | Phoenix Solutions",
+      desc="How Phoenix Solutions Ltd collects, uses and protects personal information from our website, quote form and admin dashboard, and your rights under UK data protection law.",
+      theme="", active="",
+      cta_h="Questions about your data?",
+      cta_p="Email info@phoenix-solutionsuk.com and we'll come back to you within one month, usually much sooner."),
   "404.html": dict(title="Page not found | Phoenix Solutions",
       desc="The page you were looking for could not be found.",
       theme="", active="",

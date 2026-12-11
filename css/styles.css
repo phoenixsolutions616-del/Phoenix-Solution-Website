@@ -649,3 +649,16 @@ body.scrolled .logo img{height:42px}
   .brands-row li[aria-hidden="true"]{display:none}
   .timeline::after{transition:none}
 }
+
+/* Privacy / legal pages */
+.legal{max-width:780px}
+.legal h2{font-size:1.45rem;margin:40px 0 12px}
+.legal h2:first-of-type{margin-top:8px}
+.legal p,.legal li{line-height:1.75}
+.legal p+p{margin-top:12px}
+.legal ul{padding-left:20px;margin:10px 0}
+.legal li+li{margin-top:8px}
+.legal a{color:var(--orange,#E8481C)}
+.legal code{font-size:.9em;background:rgba(0,0,0,.06);padding:1px 5px;border-radius:4px}
+.legal-date{color:#6b7280;font-size:.92rem}
+.cookie-bar p a{color:inherit;text-decoration:underline}
